@@ -4,7 +4,19 @@ import (
 	"fmt"
 	"flag"
 	"os"
+	"net/http"
+	"golang.org/x/net/html"
 )
+
+func visit(n *html.Node) {
+	if n.Type == html.ElementNode && n.Data == "img" {
+		for _, v := range n.Attr {
+			if v.Key == "src" { fmt.Println(v.Val) }
+		}
+	}
+
+	for c := n.FirstChild; c != nil; c = c.NextSibling { visit(c) }
+}
 
 func main() {
 	lWasSet := false
@@ -45,5 +57,25 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Println(*recursive, *depthLevel, *path, rest)
+	resp, err := http.Get(rest[0])
+	if err != nil {
+		fmt.Println("error: ", err)
+		os.Exit(1)
+	}
+	
+	if resp.StatusCode >= 400 {
+		fmt.Println(resp.StatusCode)
+		resp.Body.Close()
+		os.Exit(1)
+	}
+
+	doc, err := html.Parse(resp.Body)
+	if err != nil {
+		fmt.Println("error: ", err)
+		os.Exit(1)
+	}
+
+	visit(doc)
+
+	fmt.Println(*recursive, *depthLevel, *path, rest, resp.StatusCode)
 }
